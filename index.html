@@ -78,7 +78,7 @@ for(let i=0;i<particleCount;i++){particlePositions[i*3]=(Math.random()-.5)*8;par
 particleGeo.setAttribute('position',new THREE.BufferAttribute(particlePositions,3));
 particles=new THREE.Points(particleGeo,new THREE.PointsMaterial({color:0x83eaff,size:.035,transparent:true,opacity:.8}));scene.add(particles);
 const stringMaterial=new THREE.LineBasicMaterial({color:0x83f7ff,transparent:true,opacity:.9});
-const stringGroup=new THREE.Group();scene.add(stringGroup);
+const stringGroup=new THREE.Group();scene.add(stringGroup);let stringLines=[],stringLabels=[];
 // Green magic system: gesture-controlled rune rings, portal and a stylized guardian.
 const magicGroup=new THREE.Group();scene.add(magicGroup);
 const skeletonGroup=new THREE.Group();scene.add(skeletonGroup);
@@ -128,9 +128,9 @@ for(const x of [-.09,.09]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.03
 let portalPower=0,portalTarget=0,magicPulse=0,magicX=0,magicY=0,handDetected=false,harpOpen=false;
 magicGroup.visible=false;portal.visible=false;
 const harpNotes=['Bb3','D4','G4','D3','A3','E4'];
-function clearStrings(){while(stringGroup.children.length){const o=stringGroup.children[0];stringGroup.remove(o);o.geometry?.dispose();if(o.material){o.material.map?.dispose();o.material.dispose();}}}
+function clearStrings(){while(stringGroup.children.length){const o=stringGroup.children[0];stringGroup.remove(o);o.geometry?.dispose();if(o.material){o.material.map?.dispose();o.material.dispose();}}stringLines=[];stringLabels=[];}
 function noteSprite(label){const c=document.createElement('canvas');c.width=128;c.height=64;const x=c.getContext('2d');x.fillStyle='rgba(5,15,35,.78)';x.strokeStyle='#7ff5ff';x.lineWidth=3;x.beginPath();x.roundRect(5,5,118,54,14);x.fill();x.stroke();x.fillStyle='#eaffff';x.font='bold 27px Arial';x.textAlign='center';x.textBaseline='middle';x.fillText(label,64,33);const tex=new THREE.CanvasTexture(c);const m=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));m.scale.set(.55,.28,1);return m;}
-function drawStrings(a,b){clearStrings();if(!a||!b)return;for(let i=0;i<6;i++){const offset=(i-2.5)*.19,pts=[];for(let j=0;j<=32;j++){const u=j/32;pts.push(new THREE.Vector3(a.x+(b.x-a.x)*u,a.y+(b.y-a.y)*u+offset+Math.sin(u*Math.PI)*.035,-.2-i*.006));}const g=new THREE.BufferGeometry().setFromPoints(pts);const mat=new THREE.LineBasicMaterial({color:i%2?0x83f7ff:0xb8a5ff,transparent:true,opacity:.96});stringGroup.add(new THREE.Line(g,mat));const tag=noteSprite(harpNotes[i]);tag.position.set((a.x+b.x)/2,(a.y+b.y)/2+offset+.12,-.05-i*.006);stringGroup.add(tag);}}
+function drawStrings(a,b){if(!a||!b)return;const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1,nx=-dy/len,ny=dx/len;if(!stringLines.length){for(let i=0;i<6;i++){const mat=new THREE.LineBasicMaterial({color:i%2?0x83f7ff:0xb8a5ff,transparent:true,opacity:.98});const line=new THREE.Line(new THREE.BufferGeometry(),mat);stringGroup.add(line);stringLines.push(line);const tag=noteSprite(harpNotes[i]);stringGroup.add(tag);stringLabels.push(tag);}}for(let i=0;i<6;i++){const off=(i-2.5)*.19,p=new THREE.Vector3(a.x+nx*off,a.y+ny*off,-.2-i*.006),q=new THREE.Vector3(b.x+nx*off,b.y+ny*off,-.2-i*.006);stringLines[i].geometry.setFromPoints([p,q]);stringLabels[i].position.set((p.x+q.x)/2+nx*.11,(p.y+q.y)/2+ny*.11,-.05-i*.006);}}
 function initAudio(){try{audioCtx ||= new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume();}catch(e){}}
 function playNote(level,stringIndex=0){const now=performance.now();if(now-lastPluck<75)return;lastPluck=now;try{initAudio();if(!audioCtx)return;const freqs=[233.08,293.66,392,146.83,220,329.63],freq=freqs[stringIndex%6];const osc=audioCtx.createOscillator(),gain=audioCtx.createGain(),filter=audioCtx.createBiquadFilter();osc.type='triangle';osc.frequency.setValueAtTime(freq,audioCtx.currentTime);filter.type='lowpass';filter.frequency.value=2600;gain.gain.setValueAtTime(.0001,audioCtx.currentTime);gain.gain.exponentialRampToValueAtTime(.2,audioCtx.currentTime+.008);gain.gain.exponentialRampToValueAtTime(.0001,audioCtx.currentTime+.85);osc.connect(filter);filter.connect(gain);gain.connect(audioCtx.destination);osc.start();osc.stop(audioCtx.currentTime+.88);}catch(e){}}
 function makeShape(i){if(mesh){group.remove(mesh);group.remove(inner);mesh.geometry.dispose();mesh.material.dispose();inner.geometry.dispose();inner.material.dispose();}
@@ -160,16 +160,20 @@ function onResults(results){
      if(harpOpen){
        const p1=point(left[8]),p2=point(right[8]);
        drawStrings(palms[0],palms[1]);
-       const tips=[p1,p2];
-       tips.forEach((tip,i)=>{
-         const prev=window.__harpTips?.[i];
-         if(prev){
-           const movement=Math.hypot(tip.x-prev.x,tip.y-prev.y);
-           if(movement>.16){
-             const centerY=(palms[0].y+palms[1].y)/2;const rel=Math.max(0,Math.min(1,(tip.y-centerY+.475)/.95));
-             const stringIndex=Math.max(0,Math.min(5,Math.round(rel*5)));
-             playNote(tip.y,stringIndex);magicPulse=1;
-           }
+       const dx=palms[1].x-palms[0].x,dy=palms[1].y-palms[0].y,len=Math.hypot(dx,dy)||1;
+       const nx=-dy/len,ny=dx/len,tips=[p1,p2],prevTips=window.__harpTips||[];
+       tips.forEach((tip,handIndex)=>{
+         const prev=prevTips[handIndex];if(!prev)return;
+         const move=Math.hypot(tip.x-prev.x,tip.y-prev.y);if(move<.045)return;
+         const proj=((tip.x-palms[0].x)*dx+(tip.y-palms[0].y)*dy)/(len*len);
+         if(proj<.04||proj>.96)return;
+         const oldProj=((prev.x-palms[0].x)*dx+(prev.y-palms[0].y)*dy)/(len*len);
+         if(oldProj<0||oldProj>1)return;
+         for(let si=0;si<6;si++){
+           const off=(si-2.5)*.19;
+           const before=((prev.x-palms[0].x)*nx+(prev.y-palms[0].y)*ny)-off;
+           const after=((tip.x-palms[0].x)*nx+(tip.y-palms[0].y)*ny)-off;
+           if(before*after<=0&&Math.abs(before-after)>.055){playNote(tip.y,si);magicPulse=1;break;}
          }
        });
        window.__harpTips=tips;
