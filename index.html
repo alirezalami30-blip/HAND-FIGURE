@@ -10,7 +10,6 @@
 #stage{position:fixed;inset:0;overflow:hidden}#video{position:absolute;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);opacity:.78;background:#080d1c}#three{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.vignette{position:absolute;inset:0;background:linear-gradient(180deg,rgba(4,8,20,.68),transparent 25%,transparent 65%,rgba(4,8,20,.78));pointer-events:none}
 header{position:absolute;top:calc(env(safe-area-inset-top) + 12px);left:14px;right:14px;display:flex;align-items:center;justify-content:space-between;gap:12px;z-index:5}
 .panelToggle{position:fixed;top:calc(env(safe-area-inset-top) + 62px);right:14px;z-index:20;background:#14254a;color:#fff;border:2px solid #62e8ff;padding:13px 17px;border-radius:14px;font-size:13px;font-weight:800;box-shadow:0 4px 22px #0009;min-width:116px;pointer-events:auto}
-.panel.collapsed{display:none!important}
 .panel.collapsed{display:none!important}.brand{font-size:15px;font-weight:800;letter-spacing:.3px}.brand span{color:var(--cyan)}.pill{font-size:10px;color:#c9d5ff;background:#0c132ebd;border:1px solid var(--line);border-radius:99px;padding:8px 11px;backdrop-filter:blur(12px)}
 .panel{position:absolute;z-index:3;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));padding:15px;border:1px solid var(--line);border-radius:21px;background:var(--panel);backdrop-filter:blur(18px);box-shadow:0 12px 50px #0008}h1{font-size:17px;margin:0 0 7px}.sub{font-size:11px;line-height:1.9;color:#b8c5e8;margin:0 0 12px}.actions{display:flex;gap:8px;flex-wrap:wrap}button{border:0;border-radius:13px;padding:12px 13px;font:700 12px Tahoma;cursor:pointer;touch-action:manipulation}.primary{background:linear-gradient(110deg,#61e7ff,#8e9bff);color:#07101e;flex:1}.secondary{background:#202b4a;color:#e9edff;border:1px solid var(--line)}button:disabled{opacity:.5;cursor:not-allowed}.status{font-size:11px;line-height:1.8;color:#b9c9ed;margin-top:10px;min-height:20px}.hud{position:absolute;z-index:2;top:65px;right:12px;display:grid;gap:7px}.hud div{background:#0b1229c9;border:1px solid var(--line);border-radius:11px;padding:8px 10px;font-size:10px;color:#dce7ff;backdrop-filter:blur(10px)}
 #permission{position:absolute;inset:0;display:grid;place-items:center;z-index:4;padding:22px;text-align:center;background:linear-gradient(#080d20b5,#080d20b5)}#permission .box{max-width:340px;background:#101a35ef;border:1px solid var(--line);padding:23px;border-radius:23px}#permission h2{font-size:19px;margin:0 0 10px}#permission p{font-size:12px;line-height:1.9;color:#bdc9e8;margin:0 0 17px}.hidden{display:none!important}
@@ -29,8 +28,43 @@ header{position:absolute;top:calc(env(safe-area-inset-top) + 12px);left:14px;rig
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js" onerror="this.onerror=null;this.src='https://unpkg.com/three@0.160.0/build/three.min.js'"></script>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" onerror="this.onerror=null;this.src='https://unpkg.com/@mediapipe/hands/hands.js'"></script>
 <script>
-(()=>{
+(async()=>{
 'use strict';
+const earlyStatus=document.getElementById('status');
+const earlyPanel=document.querySelector('.panel');
+const earlyToggle=document.getElementById('panelToggle');
+earlyToggle?.addEventListener('click',()=>{
+ const closed=!earlyPanel.classList.contains('collapsed');
+ earlyPanel.classList.toggle('collapsed',closed);
+ earlyToggle.textContent=closed?'بازکردن پنل +':'بستن پنل −';
+ earlyToggle.setAttribute('aria-expanded',String(!closed));
+});
+async function loadLib(test, urls){
+ if(test()) return true;
+ for(const url of urls){
+  try{await new Promise((resolve,reject)=>{
+   const el=document.createElement('script');el.src=url;el.onload=resolve;el.onerror=reject;
+   document.head.appendChild(el);
+  });if(test())return true;}catch(_){}
+ }
+ return test();
+}
+earlyStatus.textContent='در حال آماده‌سازی موتور سه‌بعدی و تشخیص دست...';
+const threeReady=await loadLib(()=>!!window.THREE,[
+ 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js',
+ 'https://unpkg.com/three@0.160.0/build/three.min.js'
+]);
+if(!threeReady){
+ earlyStatus.textContent='کتابخانه سه‌بعدی بارگذاری نشد؛ اتصال اینترنت یا فیلترشکن را بررسی کن. پنل همچنان قابل بستن و بازکردن است.';
+ return;
+}
+const handsReady=await loadLib(()=>!!window.Hands,[
+ 'https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js',
+ 'https://unpkg.com/@mediapipe/hands/hands.js'
+]);
+if(!handsReady){
+ earlyStatus.textContent='کتابخانه تشخیص دست بارگذاری نشد؛ اینترنت را بررسی کن. پنل همچنان فعال است.';
+}
 const $=id=>document.getElementById(id),video=$('video'),canvas=$('three'),statusEl=$('status'),handState=$('handState'),shapeState=$('shapeState'),fpsState=$('fpsState');
 let stream=null,hands=null,active=false,processing=false,raf=0,shapeIndex=0,facing='user',targetScale=1,targetX=0,targetY=0,lastVideoTime=-1,frames=0,lastFps=0,mode="models",audioCtx=null,lastPluck=0,wasPinched=[false,false],particles=null,strings=null,handHistory=[false,false];
 const shapeNames=['کریستال','مکعب','حلقه گره‌ای','هشت‌وجهی','توروس'];
@@ -145,5 +179,4 @@ $('startBtn').addEventListener('click',()=>{initAudio();start();});
 $('modeBtn').addEventListener('click',()=>{mode=mode==='models'?'harp':'models';if(mode==='harp')initAudio();$('modeBtn').textContent=mode==='models'?'گیتار: خاموش':'گیتار: روشن';$('modeBtn').setAttribute('aria-pressed',String(mode==='harp'));$('modeState').textContent='حالت: '+(mode==='models'?'سه‌بعدی':'گیتار مجازی');statusEl.textContent=mode==='harp'?'شش سیم نورانی را ببین؛ شست و اشاره را به هم بچسبان و رها کن تا سیم نت بزند. با دو دست، سیم‌ها بین دو دست کشیده می‌شوند.':'مدل‌ها و ذرات با حرکت دست کنترل می‌شوند.';if(mode!=='harp')clearStrings();});
 $('shapeBtn').addEventListener('click',()=>{shapeIndex=(shapeIndex+1)%shapeNames.length;makeShape(shapeIndex);});$('flipBtn').addEventListener('click',flip);$('stopBtn').addEventListener('click',()=>stop());addEventListener('pagehide',()=>stop(false));
 // شروع دوربین فقط با لمس دکمه انجام می‌شود تا مرورگر موبایل مجوز را درست نمایش دهد.
-})();
-</script></body></html>
+})();</script></body></html>
