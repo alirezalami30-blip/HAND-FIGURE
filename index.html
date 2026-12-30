@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#070b18"><meta name="description" content="کنترل افکت‌های سه‌بعدی با حرکت دست در مرورگر">
+<title>HAND FIGURE | واقعیت افزوده با دست</title>
+<style>
+:root{color-scheme:dark;--bg:#070b18;--panel:rgba(13,20,40,.82);--line:rgba(137,170,255,.24);--cyan:#62e8ff;--violet:#a88bff}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);font-family:Tahoma,Arial,sans-serif;color:#f5f7ff}body{background:radial-gradient(ellipse at 50% 0%,#17254b 0%,#070b18 62%)}
+#stage{position:fixed;inset:0;overflow:hidden}#video{position:absolute;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);opacity:.78;background:#080d1c}#three{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.vignette{position:absolute;inset:0;background:linear-gradient(180deg,rgba(4,8,20,.68),transparent 25%,transparent 65%,rgba(4,8,20,.78));pointer-events:none}
+header{position:absolute;top:calc(env(safe-area-inset-top) + 12px);left:14px;right:14px;display:flex;align-items:center;justify-content:space-between;gap:12px;z-index:3}.brand{font-size:15px;font-weight:800;letter-spacing:.3px}.brand span{color:var(--cyan)}.pill{font-size:10px;color:#c9d5ff;background:#0c132ebd;border:1px solid var(--line);border-radius:99px;padding:8px 11px;backdrop-filter:blur(12px)}
+.panel{position:absolute;z-index:3;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));padding:15px;border:1px solid var(--line);border-radius:21px;background:var(--panel);backdrop-filter:blur(18px);box-shadow:0 12px 50px #0008}h1{font-size:17px;margin:0 0 7px}.sub{font-size:11px;line-height:1.9;color:#b8c5e8;margin:0 0 12px}.actions{display:flex;gap:8px;flex-wrap:wrap}button{border:0;border-radius:13px;padding:12px 13px;font:700 12px Tahoma;cursor:pointer;touch-action:manipulation}.primary{background:linear-gradient(110deg,#61e7ff,#8e9bff);color:#07101e;flex:1}.secondary{background:#202b4a;color:#e9edff;border:1px solid var(--line)}button:disabled{opacity:.5;cursor:not-allowed}.status{font-size:11px;line-height:1.8;color:#b9c9ed;margin-top:10px;min-height:20px}.hud{position:absolute;z-index:2;top:65px;right:12px;display:grid;gap:7px}.hud div{background:#0b1229c9;border:1px solid var(--line);border-radius:11px;padding:8px 10px;font-size:10px;color:#dce7ff;backdrop-filter:blur(10px)}
+#permission{position:absolute;inset:0;display:grid;place-items:center;z-index:4;padding:22px;text-align:center;background:linear-gradient(#080d20b5,#080d20b5)}#permission .box{max-width:340px;background:#101a35ef;border:1px solid var(--line);padding:23px;border-radius:23px}#permission h2{font-size:19px;margin:0 0 10px}#permission p{font-size:12px;line-height:1.9;color:#bdc9e8;margin:0 0 17px}.hidden{display:none!important}
+@media(min-width:700px){.panel{left:50%;right:auto;transform:translateX(-50%);width:min(560px,calc(100% - 32px));bottom:22px}.hud{right:24px;top:80px}}
+</style>
+</head>
+<body><div id="stage">
+<video id="video" playsinline muted autoplay></video><canvas id="three"></canvas><div class="vignette"></div>
+<header><div class="brand">HAND <span>FIGURE</span></div><div class="pill">REAL-TIME HAND AR</div></header>
+<div class="hud"><div id="handState">✋ منتظر دست شما</div><div id="shapeState">◇ شکل: کریستال</div><div id="modeState">حالت: سه‌بعدی</div><div id="fpsState">FPS: --</div></div>
+<section class="panel"><h1>مدل‌های سه‌بعدی و گیتار مجازی با دست</h1><p class="sub">در حالت سه‌بعدی، یک دست را حرکت بده تا حلقه‌های جادویی سبز فعال شوند؛ دو دست را از هم باز کن تا دروازه هولوگرافیک و نگهبان سه‌بعدی ظاهر شود. انگشت اشاره را به شست نزدیک کن تا موج جادویی ایجاد شود. حالت گیتار مجازی، بین دو دستت شش سیم نورانی شبیه گیتار می‌سازد؛ انگشت اشاره را به شست نزدیک کن و رها کن تا نت تولید شود.</p>
+<div class="actions"><button class="primary" id="startBtn">فعال‌کردن دوربین</button><button class="secondary" id="modeBtn">حالت گیتار مجازی</button><button class="secondary" id="shapeBtn">تغییر مدل</button><button class="secondary" id="flipBtn">تعویض دوربین</button><button class="secondary" id="stopBtn" disabled>توقف</button></div>
+<div class="status" id="status">برای شروع، اجازه دسترسی دوربین را بده. پردازش تصویر در مرورگر انجام می‌شود.</div></section>
+
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js" onerror="this.onerror=null;this.src='https://unpkg.com/three@0.160.0/build/three.min.js'"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" onerror="this.onerror=null;this.src='https://unpkg.com/@mediapipe/hands/hands.js'"></script>
+<script>
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id),video=$('video'),canvas=$('three'),statusEl=$('status'),handState=$('handState'),shapeState=$('shapeState'),fpsState=$('fpsState');
+let stream=null,hands=null,active=false,processing=false,raf=0,shapeIndex=0,facing='user',targetScale=1,targetX=0,targetY=0,lastVideoTime=-1,frames=0,lastFps=0,mode="models",audioCtx=null,lastPluck=0,wasPinched=[false,false],particles=null,strings=null,handHistory=[false,false];
+const shapeNames=['کریستال','مکعب','حلقه گره‌ای','هشت‌وجهی','توروس'];
+const scene=new THREE.Scene(),renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.75));renderer.setSize(innerWidth,innerHeight);
+const camera3d=new THREE.PerspectiveCamera(45,innerWidth/innerHeight,.1,100);camera3d.position.z=8;
+scene.add(new THREE.AmbientLight(0x9ecfff,1.45));const light=new THREE.PointLight(0x69eaff,32);light.position.set(2,3,5);scene.add(light);
+const group=new THREE.Group();scene.add(group);let mesh=null,inner=null;
+const particleGeo=new THREE.BufferGeometry(),particleCount=650,particlePositions=new Float32Array(particleCount*3);
+for(let i=0;i<particleCount;i++){particlePositions[i*3]=(Math.random()-.5)*8;particlePositions[i*3+1]=(Math.random()-.5)*5;particlePositions[i*3+2]=(Math.random()-.5)*3;}
+particleGeo.setAttribute('position',new THREE.BufferAttribute(particlePositions,3));
+particles=new THREE.Points(particleGeo,new THREE.PointsMaterial({color:0x83eaff,size:.035,transparent:true,opacity:.8}));scene.add(particles);
+const stringMaterial=new THREE.LineBasicMaterial({color:0x83f7ff,transparent:true,opacity:.9});
+const stringGroup=new THREE.Group();scene.add(stringGroup);
+// Green magic system: gesture-controlled rune rings, portal and a stylized guardian.
+const magicGroup=new THREE.Group();scene.add(magicGroup);
+const magicRings=[];
+for(let i=0;i<4;i++){
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(1.05+i*.22,.025,8,120),new THREE.MeshBasicMaterial({color:i%2?0x38ff9a:0x9affc4,transparent:true,opacity:.85}));
+ ring.rotation.x=Math.PI/2+(i%2)*.24;ring.rotation.y=i*.38;magicGroup.add(ring);magicRings.push(ring);
+}
+const runeDots=new THREE.Group();
+for(let i=0;i<24;i++){const a=i/24*Math.PI*2;const dot=new THREE.Mesh(new THREE.SphereGeometry(.035,8,8),new THREE.MeshBasicMaterial({color:0x9affc4,emissive:0x20ff83}));dot.position.set(Math.cos(a)*1.72,Math.sin(a)*1.72,0);runeDots.add(dot);}
+magicGroup.add(runeDots);
+const portal=new THREE.Group();scene.add(portal);
+const portalBack=new THREE.Mesh(new THREE.CircleGeometry(1,64),new THREE.MeshBasicMaterial({color:0x063d2c,transparent:true,opacity:.55,side:THREE.DoubleSide}));portalBack.scale.set(.72,1.35,1);portal.add(portalBack);
+for(let i=0;i<3;i++){const rim=new THREE.Mesh(new THREE.TorusGeometry(1+i*.12,.035,10,96),new THREE.MeshBasicMaterial({color:i===1?0x9affc4:0x27ff8c,emissive:0x16ff79,transparent:true,opacity:.9}));rim.scale.set(.72,1.35,1);rim.position.z=.04+i*.025;portal.add(rim);}
+const guardian=new THREE.Group();portal.add(guardian);
+const gMat=new THREE.MeshStandardMaterial({color:0x8fffd0,metalness:.65,roughness:.22,emissive:0x087d4b,emissiveIntensity:.8});
+function gPart(geo,x,y,z,sx=1,sy=1,sz=1){const m=new THREE.Mesh(geo,gMat);m.position.set(x,y,z);m.scale.set(sx,sy,sz);guardian.add(m);return m;}
+gPart(new THREE.SphereGeometry(.25,20,16),0,.62,.16,.82,1.05,.72);
+gPart(new THREE.ConeGeometry(.34,.72,6),0,.12,.12,1,1,.75);
+gPart(new THREE.ConeGeometry(.13,.62,5),-.24,-.48,.1,.7,1,.7);
+gPart(new THREE.ConeGeometry(.13,.62,5),.24,-.48,.1,.7,1,.7);
+gPart(new THREE.ConeGeometry(.12,.48,5),-.38,.16,.1,1,1,1).rotation.z=-.75;
+gPart(new THREE.ConeGeometry(.12,.48,5),.38,.16,.1,1,1,1).rotation.z=.75;
+for(const x of [-.09,.09]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.035,8,8),new THREE.MeshBasicMaterial({color:0xd9fff0}));eye.position.set(x,.67,.37);guardian.add(eye);}
+let portalPower=0,portalTarget=0,magicPulse=0,magicX=0,magicY=0;
+magicGroup.visible=false;portal.visible=false;
+function clearStrings(){while(stringGroup.children.length){const o=stringGroup.children[0];stringGroup.remove(o);o.geometry?.dispose();}}
+function drawStrings(a,b){clearStrings();if(!a||!b)return;for(let i=0;i<6;i++){const t=i/5,offset=(t-.5)*.38;const pts=[];for(let j=0;j<=32;j++){const u=j/32;pts.push(new THREE.Vector3(a.x+(b.x-a.x)*u,a.y+(b.y-a.y)*u+offset+Math.sin(u*Math.PI)*.035,-.2-i*.006));}const g=new THREE.BufferGeometry().setFromPoints(pts);const mat=new THREE.LineBasicMaterial({color:i%2?0x83f7ff:0xb8a5ff,transparent:true,opacity:.94});stringGroup.add(new THREE.Line(g,mat));}}
+function initAudio(){try{audioCtx ||= new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume();}catch(e){}}
+function playNote(level,stringIndex=0){const now=performance.now();if(now-lastPluck<95)return;lastPluck=now;try{initAudio();if(!audioCtx)return;const scale=[0,2,4,7,9,12,14,16,19,21,24],base=196*Math.pow(2,Math.max(0,Math.min(1,level))*1.5),freq=base*Math.pow(2,scale[stringIndex%scale.length]/12);const osc=audioCtx.createOscillator(),gain=audioCtx.createGain(),filter=audioCtx.createBiquadFilter();osc.type='triangle';osc.frequency.setValueAtTime(freq,audioCtx.currentTime);filter.type='lowpass';filter.frequency.value=2400;gain.gain.setValueAtTime(.0001,audioCtx.currentTime);gain.gain.exponentialRampToValueAtTime(.22,audioCtx.currentTime+.008);gain.gain.exponentialRampToValueAtTime(.0001,audioCtx.currentTime+.72);osc.connect(filter);filter.connect(gain);gain.connect(audioCtx.destination);osc.start();osc.stop(audioCtx.currentTime+.74);}catch(e){}}
+function makeShape(i){if(mesh){group.remove(mesh);group.remove(inner);mesh.geometry.dispose();mesh.material.dispose();inner.geometry.dispose();inner.material.dispose();}
+let geo;if(i===0)geo=new THREE.IcosahedronGeometry(1.05,1);else if(i===1)geo=new THREE.BoxGeometry(1.55,1.55,1.55,2,2,2);else if(i===2)geo=new THREE.TorusKnotGeometry(.72,.22,120,12);else if(i===3)geo=new THREE.OctahedronGeometry(1.2,0);else geo=new THREE.TorusGeometry(.85,.28,16,80);
+mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0x72eaff,wireframe:true,emissive:0x255dff,emissiveIntensity:.7,metalness:.55,roughness:.25}));inner=new THREE.Mesh(geo.clone(),new THREE.MeshBasicMaterial({color:0xbba7ff,wireframe:true,transparent:true,opacity:.2}));inner.scale.setScalar(1.12);group.add(mesh,inner);shapeState.textContent='◇ شکل: '+shapeNames[i];}
+makeShape(0);
+function resize(){renderer.setSize(innerWidth,innerHeight);camera3d.aspect=innerWidth/innerHeight;camera3d.updateProjectionMatrix();}addEventListener('resize',resize);
+function animate(t){raf=requestAnimationFrame(animate);frames++;if(t-lastFps>=1000){fpsState.textContent='FPS: '+frames;frames=0;lastFps=t;}group.position.x+=(targetX-group.position.x)*.13;group.position.y+=(targetY-group.position.y)*.13;const s=group.scale.x+(targetScale-group.scale.x)*.13;group.scale.setScalar(s);group.rotation.x+=.006;group.rotation.y+=.009;if(inner){inner.rotation.x=-group.rotation.x*.7;inner.rotation.y=-group.rotation.y*.7;}if(particles){particles.rotation.y+=.0008;particles.position.x+=(targetX*.15-particles.position.x)*.02;}group.visible=mode==='models';particles.visible=mode==='models';stringGroup.visible=mode==='harp';
+ portalPower+=(portalTarget-portalPower)*.09;magicGroup.visible=mode==='models'&&portalPower<.65;portal.visible=mode==='models'&&portalPower>.025;
+ magicGroup.position.set(targetX*.72,targetY*.72,.15);magicGroup.rotation.z+=.012;magicGroup.scale.setScalar(.45+magicPulse*.55);magicPulse*=.94;
+ magicRings.forEach((r,i)=>{r.rotation.z+=(i%2?-.018:.014);r.rotation.x=Math.PI/2+Math.sin(t*.001+i)*.18;r.material.opacity=.45+Math.sin(t*.003+i)*.3;});
+ portal.position.set(magicX,magicY,-.25);portal.scale.setScalar(Math.max(.001,portalPower));portal.rotation.y=Math.sin(t*.0012)*.08;guardian.rotation.y=Math.sin(t*.0018)*.22;guardian.position.y=Math.sin(t*.002)*.07;
+ renderer.render(scene,camera3d);}requestAnimationFrame(animate);
+function onResults(results){
+ const list=results.multiHandLandmarks||[];
+ if(!list.length){handState.textContent='✋ دستی شناسایی نشد';if(mode==='harp')clearStrings();wasPinched=[false,false];portalTarget=0;return;}
+ handState.textContent='✋ '+list.length+' دست شناسایی شد';
+ const lm=list[0],palm=lm[9],thumb=lm[4],index=lm[8],mirrored=facing==='user';
+ targetX=(mirrored ? 0.5-palm.x : palm.x-0.5)*5.5;targetY=(.5-palm.y)*3.5;
+ magicX=(mirrored ? .5-palm.x : palm.x-.5)*3.4;magicY=(.5-palm.y)*2.8;
+ const pinch=Math.hypot(thumb.x-index.x,thumb.y-index.y),pinched=pinch<.055,wasFirst=wasPinched[0];
+ targetScale=Math.max(.48,Math.min(2.15,.55+pinch*4.1));
+ if(pinched&&!wasFirst){magicPulse=1;magicRings.forEach(r=>r.material.opacity=1);}
+ if(list.length>1){const p2=list[1][9],d=Math.hypot(palm.x-p2.x,palm.y-p2.y);portalTarget=Math.max(0,Math.min(1,(d-.12)*3.1));magicX=((mirrored?.5-palm.x:palm.x-.5)+(mirrored?.5-p2.x:p2.x-.5))*1.7;magicY=(1-palm.y-p2.y)*1.35;$('modeState').textContent='حالت: دروازه جادویی';}
+ else {portalTarget=0;$('modeState').textContent='حالت: '+(mode==='models'?'سه‌بعدی':'گیتار مجازی');}
+ if(mode==='harp'){
+   const a={x:(.5-palm.x)*6,y:(.5-palm.y)*4};let b;
+   if(list.length>1){const p2=list[1][9];b={x:(.5-p2.x)*6,y:(.5-p2.y)*4};}
+   else {const wrist=lm[0];b={x:(.5-wrist.x)*6,y:(.5-wrist.y)*4};}
+   drawStrings(a,b);
+   // A pinch-and-release plucks one of six visible strings, like a small virtual guitar.
+   if(wasFirst&&!pinched){const stringIndex=Math.max(0,Math.min(5,Math.floor(index.y*6)));playNote(index.y,stringIndex);}
+ }
+ wasPinched=[pinched,list.length>1&&Math.hypot(list[1][4].x-list[1][8].x,list[1][4].y-list[1][8].y)<.055];
+ if(mode!=='harp'&&list.length>1){const p2=list[1][9],distance=Math.hypot(palm.x-p2.x,palm.y-p2.y);targetScale=Math.max(.5,Math.min(2.25,distance*3.5));}
+}
+async function processFrames(){if(!active)return;if(video.readyState>=2&&video.currentTime!==lastVideoTime&&!processing){processing=true;lastVideoTime=video.currentTime;try{await hands.send({image:video});}catch(e){statusEl.textContent='خطا در پردازش تصویر؛ صفحه را دوباره باز کن.';}finally{processing=false;}}if(active)requestAnimationFrame(processFrames);}
+async function start(){if(active)return;if(!navigator.mediaDevices?.getUserMedia){statusEl.textContent='این مرورگر یا آدرس از دوربین پشتیبانی نمی‌کند. صفحه را با HTTPS در Chrome باز کن.';return;}try{$('startBtn').disabled=true;statusEl.textContent='در حال بارگذاری تشخیص دست...';if(!window.THREE||!window.Hands)throw new Error('کتابخانه‌ها بارگذاری نشده‌اند؛ اینترنت را بررسی کن و صفحه را تازه‌سازی کن.');if(!window.isSecureContext)throw new Error('برای دسترسی دوربین، صفحه باید با HTTPS یا localhost باز شود.');
+if(!hands){hands=new Hands({locateFile:file=>'https://unpkg.com/@mediapipe/hands/'+file});hands.setOptions({maxNumHands:2,modelComplexity:1,minDetectionConfidence:.65,minTrackingConfidence:.6});hands.onResults(onResults);}
+stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:facing},width:{ideal:1280},height:{ideal:720}}});video.srcObject=stream;video.style.transform=facing==='user'?'scaleX(-1)':'none';await video.play();active=true;$('startBtn').classList.add('hidden');$('stopBtn').disabled=false;statusEl.textContent='دوربین روشن است؛ کف دستت را جلوی دوربین بگیر.';requestAnimationFrame(processFrames);
+}catch(e){const msg=e.name==='NotAllowedError'?'اجازه دوربین داده نشد؛ از تنظیمات سایت، Camera را روی Allow بگذار.':e.name==='NotFoundError'?'دوربین در این دستگاه پیدا نشد.':(e.message||'دوربین فعال نشد.');statusEl.textContent='خطا: '+msg;stop(false);$('startBtn').classList.remove('hidden');}finally{$('startBtn').disabled=false;}}
+function stop(show=true){active=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}video.pause();video.srcObject=null;handState.textContent='✋ دوربین خاموش است';$('stopBtn').disabled=true;if(show)statusEl.textContent='دوربین متوقف شد.';}
+async function flip(){const wasActive=active;stop(false);facing=facing==='user'?'environment':'user';if(wasActive)await start();else{video.style.transform=facing==='user'?'scaleX(-1)':'none';statusEl.textContent='دوربین انتخاب شد؛ برای شروع، دکمه فعال‌کردن دوربین را بزن.';}}
+$('startBtn').addEventListener('click',()=>{initAudio();start();});
+$('modeBtn').addEventListener('click',()=>{mode=mode==='models'?'harp':'models';if(mode==='harp')initAudio();$('modeBtn').textContent=mode==='models'?'حالت گیتار مجازی':'حالت مدل‌های سه‌بعدی';$('modeState').textContent='حالت: '+(mode==='models'?'سه‌بعدی':'گیتار مجازی');statusEl.textContent=mode==='harp'?'شش سیم نورانی را ببین؛ شست و اشاره را به هم بچسبان و رها کن تا سیم نت بزند. با دو دست، سیم‌ها بین دو دست کشیده می‌شوند.':'مدل‌ها و ذرات با حرکت دست کنترل می‌شوند.';if(mode!=='harp')clearStrings();});
+$('shapeBtn').addEventListener('click',()=>{shapeIndex=(shapeIndex+1)%shapeNames.length;makeShape(shapeIndex);});$('flipBtn').addEventListener('click',flip);$('stopBtn').addEventListener('click',()=>stop());addEventListener('pagehide',()=>stop(false));
+// تلاش خودکار برای نمایش درخواست مجوز دوربین؛ در صورت مسدودشدن، دکمه فعال‌سازی در دسترس است.
+setTimeout(()=>{if(!active)start();},650);
+})();
+</script></body></html>
