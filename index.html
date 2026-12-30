@@ -20,8 +20,8 @@ header{position:absolute;top:calc(env(safe-area-inset-top) + 12px);left:14px;rig
 <video id="video" playsinline muted autoplay></video><canvas id="three"></canvas><div class="vignette"></div>
 <header><div class="brand">HAND <span>FIGURE</span></div><div style="display:flex;align-items:center;gap:8px"><div class="pill">REAL-TIME HAND AR</div><button class="panelToggle" id="panelToggle" aria-expanded="true">بستن پنل −</button></div></header>
 <div class="hud"><div id="handState">✋ منتظر دست شما</div><div id="shapeState">◇ شکل: کریستال</div><div id="modeState">حالت: سه‌بعدی</div><div id="fpsState">FPS: --</div></div>
-<section class="panel"><h1>مدل‌های سه‌بعدی و گیتار مجازی با دست</h1><p class="sub">در حالت سه‌بعدی، یک دست را حرکت بده تا حلقه‌های جادویی سبز فعال شوند؛ دو دست را از هم باز کن تا دروازه هولوگرافیک و نگهبان سه‌بعدی ظاهر شود. انگشت اشاره را به شست نزدیک کن تا موج جادویی ایجاد شود. حالت گیتار مجازی، بین دو دستت شش سیم نورانی شبیه گیتار می‌سازد؛ انگشت اشاره را به شست نزدیک کن و رها کن تا نت تولید شود.</p>
-<div class="actions"><button class="primary" id="startBtn">فعال‌کردن دوربین</button><button class="secondary" id="modeBtn" aria-pressed="false">گیتار: خاموش</button><button class="secondary" id="shapeBtn">تغییر مدل</button><button class="secondary" id="flipBtn">تعویض دوربین</button><button class="secondary" id="stopBtn" disabled>توقف</button></div>
+<section class="panel"><h1>مدل‌های سه‌بعدی و ساز مجازی با دست</h1><p class="sub">در حالت سه‌بعدی، یک دست را حرکت بده تا حلقه‌های جادویی سبز فعال شوند؛ دو دست را از هم باز کن تا دروازه هولوگرافیک و نگهبان سه‌بعدی ظاهر شود. انگشت اشاره را به شست نزدیک کن تا موج جادویی ایجاد شود. حالت ساز مجازی، بین دو دستت شش سیم نورانی شبیه گیتار می‌سازد؛ انگشت اشاره را به شست نزدیک کن و رها کن تا نت تولید شود.</p>
+<div class="actions"><button class="primary" id="startBtn">فعال‌کردن دوربین</button><button class="secondary" id="modeBtn" aria-pressed="false">ساز: خاموش</button><button class="secondary" id="shapeBtn">تغییر مدل</button><button class="secondary" id="flipBtn">تعویض دوربین</button><button class="secondary" id="stopBtn" disabled>توقف</button></div>
 <div class="status" id="status">برای شروع، اجازه دسترسی دوربین را بده. پردازش تصویر در مرورگر انجام می‌شود.</div></section>
 
 </div>
@@ -93,8 +93,8 @@ const skeletonGroup=new THREE.Group();scene.add(skeletonGroup);
 const handSkeletons=[];
 const handBones=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
 for(let h=0;h<2;h++){
- const joints=[];for(let j=0;j<21;j++){const m=new THREE.Mesh(new THREE.SphereGeometry(j===0?.055:.038,10,8),new THREE.MeshBasicMaterial({color:h?0x75dfff:0x9affc4}));skeletonGroup.add(m);joints.push(m);}
- const geo=new THREE.BufferGeometry();const line=new THREE.LineSegments(geo,new THREE.LineBasicMaterial({color:h?0x75dfff:0x9affc4,transparent:true,opacity:.95}));skeletonGroup.add(line);handSkeletons.push({joints,line});
+ const joints=[];for(let j=0;j<21;j++){const m=new THREE.Mesh(new THREE.SphereGeometry(j===0?.065:.045,10,8),new THREE.MeshBasicMaterial({color:0xff405d}));skeletonGroup.add(m);joints.push(m);}
+ const geo=new THREE.BufferGeometry();const line=new THREE.LineSegments(geo,new THREE.LineBasicMaterial({color:0x55ff9b,transparent:true,opacity:.98}));skeletonGroup.add(line);handSkeletons.push({joints,line});
 }
 skeletonGroup.visible=false;
 function updateSkeleton(list){
@@ -151,30 +151,69 @@ function animate(t){raf=requestAnimationFrame(animate);frames++;if(t-lastFps>=10
  portal.position.set(magicX,magicY,-.25);portal.scale.setScalar(Math.max(.001,portalPower));portal.rotation.y=Math.sin(t*.0012)*.08;guardian.rotation.y=Math.sin(t*.0018)*.22;guardian.position.y=Math.sin(t*.002)*.07;
  renderer.render(scene,camera3d);}requestAnimationFrame(animate);
 function onResults(results){
- const list=results.multiHandLandmarks||[];updateSkeleton(list);
- if(!list.length){skeletonGroup.visible=false;handDetected=false;handState.textContent='✋ دستی شناسایی نشد';if(mode==='harp'){
-   // The harp appears only after both hands are deliberately spread apart.
-   if(list.length>1){
-     const second=list[1],handGap=Math.hypot(palm.x-second[9].x,palm.y-second[9].y);
-     harpOpen=handGap>.28;
+ const list=results.multiHandLandmarks||[];
+ updateSkeleton(list);
+ handDetected=list.length>0;
+ handState.textContent=list.length===0?'✋ دستی شناسایی نشد':(list.length===1?'✋ یک دست شناسایی شد':'✋ دو دست شناسایی شدند');
+ const point=(lm)=>({x:(facing==='user'?.5-lm.x:lm.x-.5)*5.5,y:(.5-lm.y)*3.5});
+ const pinch=(h)=>Math.hypot(h[4].x-h[8].x,h[4].y-h[8].y)<.055;
+ const palms=list.map(h=>point(h[9]));
+ if(mode==='harp'){
+   portalTarget=0;magicGroup.visible=false;
+   if(list.length>=2){
+     const left=list[0],right=list[1],gap=Math.hypot(palms[0].x-palms[1].x,palms[0].y-palms[1].y);
+     harpOpen=gap>.9;
      if(harpOpen){
-       const pinchPoint=h=>({x:(.5-(h[4].x+h[8].x)/2)*6,y:(.5-(h[4].y+h[8].y)/2)*4});
-       drawStrings(pinchPoint(lm),pinchPoint(second));
-       const dy=Math.abs(index.y-(window.__harpPrevY??index.y));
-       if(dy>.022){const stringIndex=Math.max(0,Math.min(5,Math.floor(index.y*6)));playNote(index.y,stringIndex);magicPulse=1;}
-       window.__harpPrevY=index.y;
-       $('modeState').textContent='حالت: چنگ فعال؛ دست‌ها را نزدیک کن تا بسته شود';
+       const p1=point(left[8]),p2=point(right[8]);
+       drawStrings(palms[0],palms[1]);
+       const tips=[p1,p2];
+       tips.forEach((tip,i)=>{
+         const prev=window.__harpTips?.[i];
+         if(prev){
+           const movement=Math.hypot(tip.x-prev.x,tip.y-prev.y);
+           if(movement>.16){
+             const rel=Math.max(0,Math.min(1,(tip.y-Math.min(palms[0].y,palms[1].y))/(Math.abs(palms[0].y-palms[1].y)+.001)));
+             const stringIndex=Math.max(0,Math.min(5,Math.round(rel*5)));
+             playNote(tip.y,stringIndex);magicPulse=1;
+           }
+         }
+       });
+       window.__harpTips=tips;
+       $('modeState').textContent='حالت: ساز فعال؛ انگشت اشاره را از روی سیم‌ها عبور بده';
      }else{
-       clearStrings();window.__harpPrevY=undefined;
-       $('modeState').textContent='حالت: دست‌ها را از هم باز کن تا چنگ ظاهر شود';
+       harpOpen=false;clearStrings();window.__harpTips=null;
+       $('modeState').textContent='دو دست را بیشتر از هم باز کن تا ساز ظاهر شود';
      }
    }else{
-     harpOpen=false;clearStrings();window.__harpPrevY=undefined;
-     $('modeState').textContent='حالت: هر دو دست را جلوی دوربین بگیر';
+     harpOpen=false;clearStrings();window.__harpTips=null;
+     $('modeState').textContent='برای بازشدن ساز، هر دو دست را جلوی دوربین بگیر';
    }
- } else {window.__harpPrevY=undefined;}
- wasPinched=[pinched,list.length>1&&Math.hypot(list[1][4].x-list[1][8].x,list[1][4].y-list[1][8].y)<.055];
- if(mode!=='harp'&&list.length>1){const p2=list[1][9],distance=Math.hypot(palm.x-p2.x,palm.y-p2.y);targetScale=Math.max(.5,Math.min(2.25,distance*3.5));}
+   return;
+ }
+ harpOpen=false;clearStrings();
+ if(list.length){
+   const h=list[0],index=point(h[8]),palm=point(h[9]);
+   targetX=index.x*.55;targetY=index.y*.55;
+   magicX=palm.x;magicY=palm.y;
+   const isPinch=pinch(h);
+   if(isPinch&&!wasPinched[0]){magicPulse=1;portalTarget=.22;}
+   if(!isPinch)portalTarget=0;
+   wasPinched[0]=isPinch;
+   if(list.length>=2){
+     const gap=Math.hypot(palms[0].x-palms[1].x,palms[0].y-palms[1].y);
+     targetScale=Math.max(.55,Math.min(2.2,gap*.72));
+     const bothPinch=pinch(list[0])&&pinch(list[1]);
+     portalTarget=gap>1.05&&bothPinch?1:0;
+     if(portalTarget>.5){magicX=(palms[0].x+palms[1].x)/2;magicY=(palms[0].y+palms[1].y)/2;}
+     wasPinched[1]=pinch(list[1]);
+   }else{
+     targetScale=isPinch?1.55:1;
+     wasPinched[1]=false;
+   }
+   $('modeState').textContent=portalTarget>.5?'حالت: دروازهٔ جادویی فعال':'حالت: حرکت دست برای کنترل مدل و افکت';
+ }else{
+   targetScale=1;portalTarget=0;wasPinched=[false,false];
+ }
 }
 async function processFrames(){if(!active)return;if(video.readyState>=2&&video.currentTime!==lastVideoTime&&!processing){processing=true;lastVideoTime=video.currentTime;try{await hands.send({image:video});}catch(e){statusEl.textContent='خطا در پردازش تصویر؛ صفحه را دوباره باز کن.';}finally{processing=false;}}if(active)requestAnimationFrame(processFrames);}
 async function start(){if(active)return;if(!navigator.mediaDevices?.getUserMedia){statusEl.textContent='این مرورگر یا آدرس از دوربین پشتیبانی نمی‌کند. صفحه را با HTTPS در Chrome باز کن.';return;}try{$('startBtn').disabled=true;statusEl.textContent='در حال بارگذاری تشخیص دست...';if(!window.THREE||!window.Hands)throw new Error('کتابخانه‌ها بارگذاری نشده‌اند؛ اینترنت را بررسی کن و صفحه را تازه‌سازی کن.');if(!window.isSecureContext)throw new Error('برای دسترسی دوربین، صفحه باید با HTTPS یا localhost باز شود.');
@@ -184,7 +223,7 @@ stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:
 function stop(show=true){active=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}video.pause();video.srcObject=null;handState.textContent='✋ دوربین خاموش است';$('stopBtn').disabled=true;if(show)statusEl.textContent='دوربین متوقف شد.';}
 async function flip(){const wasActive=active;stop(false);facing=facing==='user'?'environment':'user';if(wasActive)await start();else{video.style.transform=facing==='user'?'scaleX(-1)':'none';statusEl.textContent='دوربین انتخاب شد؛ برای شروع، دکمه فعال‌کردن دوربین را بزن.';}}
 window.HFstart=()=>{initAudio();start();};window.HFstop=()=>stop();window.HFflip=()=>flip();
-$('modeBtn').addEventListener('click',()=>{mode=mode==='models'?'harp':'models';if(mode==='harp')initAudio();$('modeBtn').textContent=mode==='models'?'گیتار: خاموش':'گیتار: روشن';$('modeBtn').setAttribute('aria-pressed',String(mode==='harp'));$('modeState').textContent='حالت: '+(mode==='models'?'سه‌بعدی':'گیتار مجازی');statusEl.textContent=mode==='harp'?'شش سیم نورانی را ببین؛ شست و اشاره را به هم بچسبان و رها کن تا سیم نت بزند. با دو دست، سیم‌ها بین دو دست کشیده می‌شوند.':'مدل‌ها و ذرات با حرکت دست کنترل می‌شوند.';if(mode!=='harp')clearStrings();});
+$('modeBtn').addEventListener('click',()=>{mode=mode==='models'?'harp':'models';if(mode==='harp')initAudio();$('modeBtn').textContent=mode==='models'?'گیتار: خاموش':'ساز: روشن';$('modeBtn').setAttribute('aria-pressed',String(mode==='harp'));$('modeState').textContent='حالت: '+(mode==='models'?'سه‌بعدی':'گیتار مجازی');statusEl.textContent=mode==='harp'?'شش سیم نورانی را ببین؛ شست و اشاره را به هم بچسبان و رها کن تا سیم نت بزند. با دو دست، سیم‌ها بین دو دست کشیده می‌شوند.':'مدل‌ها و ذرات با حرکت دست کنترل می‌شوند.';if(mode!=='harp')clearStrings();});
 $('shapeBtn').addEventListener('click',()=>{shapeIndex=(shapeIndex+1)%shapeNames.length;makeShape(shapeIndex);});addEventListener('pagehide',()=>stop(false));
 // شروع دوربین فقط با لمس دکمه انجام می‌شود تا مرورگر موبایل مجوز را درست نمایش دهد.
 })();</script></body></html>
