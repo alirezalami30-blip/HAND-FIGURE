@@ -90,10 +90,12 @@ gPart(new THREE.ConeGeometry(.12,.48,5),.38,.16,.1,1,1,1).rotation.z=.75;
 for(const x of [-.09,.09]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.035,8,8),new THREE.MeshBasicMaterial({color:0xd9fff0}));eye.position.set(x,.67,.37);guardian.add(eye);}
 let portalPower=0,portalTarget=0,magicPulse=0,magicX=0,magicY=0,handDetected=false;
 magicGroup.visible=false;portal.visible=false;
-function clearStrings(){while(stringGroup.children.length){const o=stringGroup.children[0];stringGroup.remove(o);o.geometry?.dispose();}}
-function drawStrings(a,b){clearStrings();if(!a||!b)return;for(let i=0;i<6;i++){const t=i/5,offset=(t-.5)*.38;const pts=[];for(let j=0;j<=32;j++){const u=j/32;pts.push(new THREE.Vector3(a.x+(b.x-a.x)*u,a.y+(b.y-a.y)*u+offset+Math.sin(u*Math.PI)*.035,-.2-i*.006));}const g=new THREE.BufferGeometry().setFromPoints(pts);const mat=new THREE.LineBasicMaterial({color:i%2?0x83f7ff:0xb8a5ff,transparent:true,opacity:.94});stringGroup.add(new THREE.Line(g,mat));}}
+const harpNotes=['Bb3','D4','G4','D3','A3','E4'];
+function clearStrings(){while(stringGroup.children.length){const o=stringGroup.children[0];stringGroup.remove(o);o.geometry?.dispose();if(o.material){o.material.map?.dispose();o.material.dispose();}}}
+function noteSprite(label){const c=document.createElement('canvas');c.width=128;c.height=64;const x=c.getContext('2d');x.fillStyle='rgba(5,15,35,.78)';x.strokeStyle='#7ff5ff';x.lineWidth=3;x.beginPath();x.roundRect(5,5,118,54,14);x.fill();x.stroke();x.fillStyle='#eaffff';x.font='bold 27px Arial';x.textAlign='center';x.textBaseline='middle';x.fillText(label,64,33);const tex=new THREE.CanvasTexture(c);const m=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));m.scale.set(.55,.28,1);return m;}
+function drawStrings(a,b){clearStrings();if(!a||!b)return;for(let i=0;i<6;i++){const offset=(i-2.5)*.19,pts=[];for(let j=0;j<=32;j++){const u=j/32;pts.push(new THREE.Vector3(a.x+(b.x-a.x)*u,a.y+(b.y-a.y)*u+offset+Math.sin(u*Math.PI)*.035,-.2-i*.006));}const g=new THREE.BufferGeometry().setFromPoints(pts);const mat=new THREE.LineBasicMaterial({color:i%2?0x83f7ff:0xb8a5ff,transparent:true,opacity:.96});stringGroup.add(new THREE.Line(g,mat));const tag=noteSprite(harpNotes[i]);tag.position.set((a.x+b.x)/2,(a.y+b.y)/2+offset+.12,-.05-i*.006);stringGroup.add(tag);}}
 function initAudio(){try{audioCtx ||= new (window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==='suspended')audioCtx.resume();}catch(e){}}
-function playNote(level,stringIndex=0){const now=performance.now();if(now-lastPluck<95)return;lastPluck=now;try{initAudio();if(!audioCtx)return;const scale=[0,2,4,7,9,12,14,16,19,21,24],base=196*Math.pow(2,Math.max(0,Math.min(1,level))*1.5),freq=base*Math.pow(2,scale[stringIndex%scale.length]/12);const osc=audioCtx.createOscillator(),gain=audioCtx.createGain(),filter=audioCtx.createBiquadFilter();osc.type='triangle';osc.frequency.setValueAtTime(freq,audioCtx.currentTime);filter.type='lowpass';filter.frequency.value=2400;gain.gain.setValueAtTime(.0001,audioCtx.currentTime);gain.gain.exponentialRampToValueAtTime(.22,audioCtx.currentTime+.008);gain.gain.exponentialRampToValueAtTime(.0001,audioCtx.currentTime+.72);osc.connect(filter);filter.connect(gain);gain.connect(audioCtx.destination);osc.start();osc.stop(audioCtx.currentTime+.74);}catch(e){}}
+function playNote(level,stringIndex=0){const now=performance.now();if(now-lastPluck<75)return;lastPluck=now;try{initAudio();if(!audioCtx)return;const freqs=[233.08,293.66,392,146.83,220,329.63],freq=freqs[stringIndex%6];const osc=audioCtx.createOscillator(),gain=audioCtx.createGain(),filter=audioCtx.createBiquadFilter();osc.type='triangle';osc.frequency.setValueAtTime(freq,audioCtx.currentTime);filter.type='lowpass';filter.frequency.value=2600;gain.gain.setValueAtTime(.0001,audioCtx.currentTime);gain.gain.exponentialRampToValueAtTime(.2,audioCtx.currentTime+.008);gain.gain.exponentialRampToValueAtTime(.0001,audioCtx.currentTime+.85);osc.connect(filter);filter.connect(gain);gain.connect(audioCtx.destination);osc.start();osc.stop(audioCtx.currentTime+.88);}catch(e){}}
 function makeShape(i){if(mesh){group.remove(mesh);group.remove(inner);mesh.geometry.dispose();mesh.material.dispose();inner.geometry.dispose();inner.material.dispose();}
 let geo;if(i===0)geo=new THREE.IcosahedronGeometry(1.05,1);else if(i===1)geo=new THREE.BoxGeometry(1.55,1.55,1.55,2,2,2);else if(i===2)geo=new THREE.TorusKnotGeometry(.72,.22,120,12);else if(i===3)geo=new THREE.OctahedronGeometry(1.2,0);else geo=new THREE.TorusGeometry(.85,.28,16,80);
 mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0x72eaff,wireframe:true,emissive:0x255dff,emissiveIntensity:.7,metalness:.55,roughness:.25}));inner=new THREE.Mesh(geo.clone(),new THREE.MeshBasicMaterial({color:0xbba7ff,wireframe:true,transparent:true,opacity:.2}));inner.scale.setScalar(1.12);group.add(mesh,inner);shapeState.textContent='◇ شکل: '+shapeNames[i];}
@@ -118,13 +120,17 @@ function onResults(results){
  if(list.length>1){const p2=list[1][9],d=Math.hypot(palm.x-p2.x,palm.y-p2.y);portalTarget=Math.max(0,Math.min(1,(d-.12)*3.1));magicX=((mirrored?.5-palm.x:palm.x-.5)+(mirrored?.5-p2.x:p2.x-.5))*1.7;magicY=(1-palm.y-p2.y)*1.35;$('modeState').textContent='حالت: دروازه جادویی';}
  else {portalTarget=0;$('modeState').textContent='حالت: '+(mode==='models'?'سه‌بعدی':'گیتار مجازی');}
  if(mode==='harp'){
-   const a={x:(.5-palm.x)*6,y:(.5-palm.y)*4};let b;
-   if(list.length>1){const p2=list[1][9];b={x:(.5-p2.x)*6,y:(.5-p2.y)*4};}
-   else {const wrist=lm[0];b={x:(.5-wrist.x)*6,y:(.5-wrist.y)*4};}
+   const pinchPoint=h=>({x:(.5-(h[4].x+h[8].x)/2)*6,y:(.5-(h[4].y+h[8].y)/2)*4});
+   const a=pinchPoint(lm);let b;
+   if(list.length>1)b=pinchPoint(list[1]);
+   else b={x:(.5-lm[0].x)*6,y:(.5-lm[0].y)*4};
    drawStrings(a,b);
-   // A pinch-and-release plucks one of six visible strings, like a small virtual guitar.
-   if(wasFirst&&!pinched){const stringIndex=Math.max(0,Math.min(5,Math.floor(index.y*6)));playNote(index.y,stringIndex);}
- }
+   // Index-finger motion across the virtual strings triggers a pluck; pinch-release remains a backup gesture.
+   const dy=Math.abs(index.y-(window.__harpPrevY??index.y));
+   if(dy>.022){const stringIndex=Math.max(0,Math.min(5,Math.floor(index.y*6)));playNote(index.y,stringIndex);magicPulse=1;}
+   window.__harpPrevY=index.y;
+   if(wasFirst&&!pinched){const stringIndex=Math.max(0,Math.min(5,Math.floor(index.y*6)));playNote(index.y,stringIndex);magicPulse=1;}
+ } else {window.__harpPrevY=undefined;}
  wasPinched=[pinched,list.length>1&&Math.hypot(list[1][4].x-list[1][8].x,list[1][4].y-list[1][8].y)<.055];
  if(mode!=='harp'&&list.length>1){const p2=list[1][9],distance=Math.hypot(palm.x-p2.x,palm.y-p2.y);targetScale=Math.max(.5,Math.min(2.25,distance*3.5));}
 }
