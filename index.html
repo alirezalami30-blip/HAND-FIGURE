@@ -20,24 +20,22 @@ header{position:absolute;top:calc(env(safe-area-inset-top) + 12px);left:14px;rig
 <video id="video" playsinline muted autoplay></video><canvas id="three"></canvas><canvas id="handOverlay" aria-hidden="true"></canvas><div class="vignette"></div>
 <header><div class="brand">HAND <span>FIGURE</span></div><div style="display:flex;align-items:center;gap:8px"><div class="pill">REAL-TIME HAND AR</div><button class="panelToggle" id="panelToggle" aria-expanded="true">بستن پنل −</button></div></header>
 <div class="hud"><div id="handState">✋ منتظر دست شما</div><div id="shapeState">◇ شکل: کریستال</div><div id="modeState">حالت: سه‌بعدی</div><div id="fpsState">FPS: --</div></div>
-<section class="panel"><h1>مدل‌های سه‌بعدی و ساز مجازی با دست</h1><p class="sub">در حالت سه‌بعدی، یک دست را حرکت بده تا حلقه‌های جادویی سبز فعال شوند؛ دو دست را از هم باز کن تا دروازه هولوگرافیک و نگهبان سه‌بعدی ظاهر شود. انگشت اشاره را به شست نزدیک کن تا موج جادویی ایجاد شود. حالت ساز مجازی، بین دو دستت شش سیم نورانی شبیه گیتار می‌سازد؛ انگشت اشاره را به شست نزدیک کن و رها کن تا نت تولید شود.</p>
-<div class="actions"><button class="primary" id="startBtn">فعال‌کردن دوربین</button><button class="secondary" id="modeBtn" aria-pressed="false">ساز: خاموش</button><button class="secondary" id="shapeBtn">تغییر مدل</button><button class="secondary" id="flipBtn">تعویض دوربین</button><button class="secondary" id="stopBtn" disabled>توقف</button></div>
+<section class="panel"><h1>مدل‌های سه‌بعدی و ساز مجازی با دست</h1><p class="sub">در حالت سه‌بعدی، یک دست را حرکت بده تا حلقه‌های جادویی سبز فعال شوند؛ دو دست را از هم باز کن تا دروازه هولوگرافیک و نگهبان سه‌بعدی ظاهر شود. انگشت اشاره را به شست نزدیک کن تا موج جادویی ایجاد شود. حالت ساز مجازی، بین دو دستت شش سیم نورانی می‌سازد؛ دو دست را نزدیک و سپس باز کن، بعد با حرکت نوک انگشت‌ها از سیم عبور کن تا نت پخش شود.</p>
+<div class="actions"><button class="primary" id="startBtn" disabled>در حال آماده‌سازی…</button><button class="secondary" id="modeBtn" aria-pressed="false">چنگ هوایی: خاموش</button><button class="secondary" id="shapeBtn">تغییر مدل</button><button class="secondary" id="flipBtn">تعویض دوربین</button><button class="secondary" id="stopBtn" disabled>توقف</button></div>
 <div class="status" id="status">برای شروع، اجازه دسترسی دوربین را بده. پردازش تصویر در مرورگر انجام می‌شود.</div></section>
 
 </div>
 <script>
-(()=>{const $=id=>document.getElementById(id);let fallbackStream=null,fallbackFacing='user';
-const panel=$('panelToggle'),box=document.querySelector('.panel');
+(()=>{const panel=document.getElementById('panelToggle'),box=document.querySelector('.panel');
 panel?.addEventListener('click',()=>{const closed=!box.classList.contains('collapsed');box.classList.toggle('collapsed',closed);panel.textContent=closed?'بازکردن پنل +':'بستن پنل −';panel.setAttribute('aria-expanded',String(!closed));});
-$('startBtn')?.addEventListener('click',async()=>{if(window.HFstart){window.HFstart();return;}const st=$('status'),v=$('video'),btn=$('startBtn');try{btn.disabled=true;st.textContent='در حال درخواست اجازه دوربین...';if(!navigator.mediaDevices?.getUserMedia)throw new Error('مرورگر دسترسی دوربین را پشتیبانی نمی‌کند.');fallbackStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:fallbackFacing}}});v.srcObject=fallbackStream;v.style.transform=fallbackFacing==='user'?'scaleX(-1)':'none';await v.play();st.textContent='دوربین روشن شد؛ موتور تشخیص دست هنوز آماده نیست.';$('stopBtn').disabled=false;btn.classList.add('hidden');}catch(e){st.textContent='دوربین باز نشد: '+(e.message||e.name);}finally{btn.disabled=false;}});
-$('stopBtn')?.addEventListener('click',()=>{if(window.HFstop){window.HFstop();return;}fallbackStream?.getTracks().forEach(t=>t.stop());fallbackStream=null;$('video').srcObject=null;$('startBtn').classList.remove('hidden');$('stopBtn').disabled=true;$('status').textContent='دوربین متوقف شد.';});
-$('flipBtn')?.addEventListener('click',()=>{if(window.HFflip){window.HFflip();return;}fallbackFacing=fallbackFacing==='user'?'environment':'user';$('video').style.transform=fallbackFacing==='user'?'scaleX(-1)':'none';$('status').textContent='دوربین بعدی: '+(fallbackFacing==='user'?'جلو':'عقب')+'.';});
 })();
 </script>
 <script>
 (async()=>{
 'use strict';
 const earlyStatus=document.getElementById('status');
+const startControl=document.getElementById('startBtn');
+if(startControl)startControl.disabled=true;
 async function loadLib(test, urls){
  if(test()) return true;
  for(const url of urls){
@@ -62,7 +60,8 @@ const handsReady=await loadLib(()=>!!window.Hands,[
  'https://unpkg.com/@mediapipe/hands/hands.js'
 ]);
 if(!handsReady){
- earlyStatus.textContent='کتابخانه تشخیص دست بارگذاری نشد؛ اینترنت را بررسی کن. پنل همچنان فعال است.';
+ earlyStatus.textContent='موتور تشخیص دست بارگذاری نشد؛ اینترنت را بررسی کن و صفحه را تازه‌سازی کن. دوربین تا آماده‌شدن موتور غیرفعال می‌ماند.';
+ return;
 }
 const $=id=>document.getElementById(id),video=$('video'),canvas=$('three'),overlay=$('handOverlay'),overlayCtx=overlay.getContext('2d'),statusEl=$('status'),handState=$('handState'),shapeState=$('shapeState'),fpsState=$('fpsState');
 function sizeOverlay(){const dpr=Math.min(devicePixelRatio||1,2);overlay.width=Math.round(innerWidth*dpr);overlay.height=Math.round(innerHeight*dpr);overlayCtx.setTransform(dpr,0,0,dpr,0,0);}
@@ -132,7 +131,7 @@ function clearStrings(){while(stringGroup.children.length){const o=stringGroup.c
 function noteSprite(label){const c=document.createElement('canvas');c.width=128;c.height=64;const x=c.getContext('2d');x.fillStyle='rgba(5,15,35,.78)';x.strokeStyle='#7ff5ff';x.lineWidth=3;x.beginPath();x.roundRect(5,5,118,54,14);x.fill();x.stroke();x.fillStyle='#eaffff';x.font='bold 27px Arial';x.textAlign='center';x.textBaseline='middle';x.fillText(label,64,33);const tex=new THREE.CanvasTexture(c);const m=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));m.scale.set(.55,.28,1);return m;}
 function drawStrings(a,b){if(!a||!b)return;const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1,nx=-dy/len,ny=dx/len;if(!stringLines.length){for(let i=0;i<6;i++){const mat=new THREE.LineBasicMaterial({color:i%2?0x83f7ff:0xb8a5ff,transparent:true,opacity:.98});const line=new THREE.Line(new THREE.BufferGeometry(),mat);stringGroup.add(line);stringLines.push(line);const tag=noteSprite(harpNotes[i]);stringGroup.add(tag);stringLabels.push(tag);}}for(let i=0;i<6;i++){const off=(i-2.5)*.19,p=new THREE.Vector3(a.x+nx*off,a.y+ny*off,-.2-i*.006),q=new THREE.Vector3(b.x+nx*off,b.y+ny*off,-.2-i*.006);stringLines[i].geometry.setFromPoints([p,q]);stringLabels[i].position.set((p.x+q.x)/2+nx*.11,(p.y+q.y)/2+ny*.11,-.05-i*.006);}}
 function initAudio(){try{if(!audioCtx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw new Error('مرورگر صدای وب را پشتیبانی نمی‌کند');audioCtx=new AC();}if(audioCtx.state==='suspended')audioCtx.resume().catch(()=>{});return audioCtx;}catch(e){statusEl.textContent='صدای ساز فعال نشد: '+e.message;return null;}}
-function playNote(level,stringIndex=0){const now=performance.now();if(now-lastPluck<130)return;lastPluck=now;try{const ctx=initAudio();if(!ctx)return;const freqs=[233.08,293.66,392,146.83,220,329.63],freq=freqs[stringIndex%6];const osc=ctx.createOscillator(),gain=ctx.createGain(),filter=ctx.createBiquadFilter();osc.type='sine';osc.frequency.setValueAtTime(freq,ctx.currentTime);filter.type='lowpass';filter.frequency.value=3200;gain.gain.setValueAtTime(.0001,ctx.currentTime);gain.gain.exponentialRampToValueAtTime(.32,ctx.currentTime+.012);gain.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+1.15);osc.connect(filter);filter.connect(gain);gain.connect(ctx.destination);osc.start();osc.stop(ctx.currentTime+1.2);}catch(e){statusEl.textContent='خطای صدای ساز: '+e.message;}}
+function playNote(level,stringIndex=0){try{const ctx=initAudio();if(!ctx)return;if(ctx.state!=='running'){ctx.resume().then(()=>{if(ctx.state==='running')playNote(level,stringIndex);}).catch(()=>{statusEl.textContent='برای شنیدن ساز، یک‌بار دکمهٔ حالت ساز را لمس کن.';});return;}const now=performance.now();if(now-lastPluck<95)return;lastPluck=now;const freqs=[233.08,293.66,392,146.83,220,329.63],freq=freqs[stringIndex%6];const osc=ctx.createOscillator(),harm=ctx.createOscillator(),gain=ctx.createGain(),harmGain=ctx.createGain(),filter=ctx.createBiquadFilter();osc.type='triangle';osc.frequency.setValueAtTime(freq,ctx.currentTime);harm.type='sine';harm.frequency.setValueAtTime(freq*2.01,ctx.currentTime);filter.type='lowpass';filter.frequency.setValueAtTime(2600,ctx.currentTime);gain.gain.setValueAtTime(.0001,ctx.currentTime);gain.gain.exponentialRampToValueAtTime(.24,ctx.currentTime+.008);gain.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+.9);harmGain.gain.setValueAtTime(.0001,ctx.currentTime);harmGain.gain.exponentialRampToValueAtTime(.055,ctx.currentTime+.004);harmGain.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+.22);osc.connect(filter);filter.connect(gain);gain.connect(ctx.destination);harm.connect(harmGain);harmGain.connect(ctx.destination);osc.start();harm.start();osc.stop(ctx.currentTime+.95);harm.stop(ctx.currentTime+.24);}catch(e){statusEl.textContent='خطای صدای ساز: '+e.message;}}
 function makeShape(i){if(mesh){group.remove(mesh);group.remove(inner);mesh.geometry.dispose();mesh.material.dispose();inner.geometry.dispose();inner.material.dispose();}
 let geo;if(i===0)geo=new THREE.IcosahedronGeometry(1.05,1);else if(i===1)geo=new THREE.BoxGeometry(1.55,1.55,1.55,2,2,2);else if(i===2)geo=new THREE.TorusKnotGeometry(.72,.22,120,12);else if(i===3)geo=new THREE.OctahedronGeometry(1.2,0);else geo=new THREE.TorusGeometry(.85,.28,16,80);
 mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0x72eaff,wireframe:true,emissive:0x255dff,emissiveIntensity:.7,metalness:.55,roughness:.25}));inner=new THREE.Mesh(geo.clone(),new THREE.MeshBasicMaterial({color:0xbba7ff,wireframe:true,transparent:true,opacity:.2}));inner.scale.setScalar(1.12);group.add(mesh,inner);shapeState.textContent='◇ شکل: '+shapeNames[i];}
@@ -158,25 +157,25 @@ function onResults(results){
      const left=list[0],right=list[1],gap=Math.hypot(palms[0].x-palms[1].x,palms[0].y-palms[1].y);
      if(gap<.72){harpArmed=true;if(harpOpen)harpOpen=false;}else if(harpArmed&&gap>1.02){harpOpen=true;}
      if(harpOpen){
-       const p1=point(left[8]),p2=point(right[8]);
        drawStrings(palms[0],palms[1]);
        const dx=palms[1].x-palms[0].x,dy=palms[1].y-palms[0].y,len=Math.hypot(dx,dy)||1;
-       const nx=-dy/len,ny=dx/len,tips=[p1,p2],prevTips=window.__harpTips||[];
-       tips.forEach((tip,handIndex)=>{
-         const prev=prevTips[handIndex];if(!prev)return;
-         const move=Math.hypot(tip.x-prev.x,tip.y-prev.y);if(move<.045)return;
+       const nx=-dy/len,ny=dx/len,tipIds=[4,8,12,16,20];
+       const tips=list.map(hand=>tipIds.map(id=>point(hand[id])));
+       const prevTips=window.__harpTips||[];
+       tips.forEach((handTips,handIndex)=>handTips.forEach((tip,fingerIndex)=>{
+         const prev=prevTips[handIndex]?.[fingerIndex];if(!prev)return;
+         if(Math.hypot(tip.x-prev.x,tip.y-prev.y)<.022)return;
          const proj=((tip.x-palms[0].x)*dx+(tip.y-palms[0].y)*dy)/(len*len);
-         if(proj<.04||proj>.96)return;
          const oldProj=((prev.x-palms[0].x)*dx+(prev.y-palms[0].y)*dy)/(len*len);
-         if(oldProj<0||oldProj>1)return;
+         if(proj<-.16||proj>1.16||oldProj<-.2||oldProj>1.2)return;
          for(let si=0;si<6;si++){
            const off=(si-2.5)*.19;
            const before=((prev.x-palms[0].x)*nx+(prev.y-palms[0].y)*ny)-off;
            const after=((tip.x-palms[0].x)*nx+(tip.y-palms[0].y)*ny)-off;
-           if(before*after<=0&&Math.abs(before-after)>.055){playNote(tip.y,si);magicPulse=1;break;}
+           if(before*after<=0&&Math.abs(before-after)>.025){playNote(tip.y,si);magicPulse=1;break;}
          }
-       });
-       window.__harpTips=tips.map(t=>({...t}));
+       }));
+       window.__harpTips=tips.map(handTips=>handTips.map(t=>({...t})));
        $('modeState').textContent='حالت: ساز فعال؛ انگشت اشاره را از روی سیم‌ها عبور بده';
      }else{
        harpOpen=false;clearStrings();window.__harpTips=null;
@@ -221,7 +220,10 @@ stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:
 function stop(show=true){active=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}video.pause();video.srcObject=null;overlayCtx.clearRect(0,0,overlay.width,overlay.height);handState.textContent='✋ دوربین خاموش است';$('stopBtn').disabled=true;$('startBtn').classList.remove('hidden');if(show)statusEl.textContent='دوربین متوقف شد.';}
 async function flip(){const wasActive=active;stop(false);facing=facing==='user'?'environment':'user';if(wasActive)await start();else{video.style.transform=facing==='user'?'scaleX(-1)':'none';statusEl.textContent='دوربین انتخاب شد؛ برای شروع، دکمه فعال‌کردن دوربین را بزن.';}}
 window.HFstart=()=>{initAudio();start();};window.HFstop=()=>stop();window.HFflip=()=>flip();
-$('modeBtn').addEventListener('click',()=>{mode=mode==='models'?'harp':'models';if(mode==='harp'){initAudio();playNote(0,2);window.__harpTips=null;harpOpen=false;harpArmed=false;clearStrings();}$('modeBtn').textContent=mode==='models'?'گیتار: خاموش':'ساز: روشن';$('modeBtn').setAttribute('aria-pressed',String(mode==='harp'));$('modeState').textContent='حالت: '+(mode==='models'?'سه‌بعدی':'گیتار مجازی');statusEl.textContent=mode==='harp'?'ساز آماده است؛ صدای آزمایشی پخش شد. دو دست را نزدیک کن و سپس باز کن؛ ساز پس از ظاهرشدن ثابت می‌ماند تا دوباره دست‌ها را نزدیک کنی. انگشت را از روی سیم عبور بده تا نت شنیده شود.':'مدل‌ها و ذرات با حرکت دست کنترل می‌شوند.';if(mode!=='harp')clearStrings();});
+$('startBtn').disabled=false;
+$('startBtn').textContent='فعال‌کردن دوربین';
+statusEl.textContent='نسخهٔ فول آماده است؛ برای شروع، دوربین را روشن کن.';
+$('modeBtn').addEventListener('click',()=>{mode=mode==='models'?'harp':'models';if(mode==='harp'){initAudio();playNote(0,2);window.__harpTips=null;harpOpen=false;harpArmed=false;clearStrings();}$('modeBtn').textContent=mode==='models'?'چنگ هوایی: خاموش':'چنگ هوایی: روشن';$('modeBtn').setAttribute('aria-pressed',String(mode==='harp'));$('modeState').textContent='حالت: '+(mode==='models'?'سه‌بعدی':'چنگ هوایی');statusEl.textContent=mode==='harp'?'ساز آماده است؛ صدای آزمایشی پخش شد. دو دست را نزدیک کن و سپس باز کن؛ ساز پس از ظاهرشدن ثابت می‌ماند تا دوباره دست‌ها را نزدیک کنی. انگشت را از روی سیم عبور بده تا نت شنیده شود.':'مدل‌ها و ذرات با حرکت دست کنترل می‌شوند.';if(mode!=='harp')clearStrings();});
 $('shapeBtn').addEventListener('click',()=>{shapeIndex=(shapeIndex+1)%shapeNames.length;makeShape(shapeIndex);});addEventListener('pagehide',()=>stop(false));
 // شروع دوربین فقط با لمس دکمه انجام می‌شود تا مرورگر موبایل مجوز را درست نمایش دهد.
 })();</script></body></html>
